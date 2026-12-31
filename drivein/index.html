@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow">
+<title>贯通式货架</title><link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="贯通式货架"><meta name="theme-color" content="#112830">
+<style>*{box-sizing:border-box;margin:0}body{min-height:100vh;display:grid;place-items:center;background:#eceae0;color:#112830;font:16px/1.6 "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;padding:20px}main{width:100%;max-width:380px;background:#fcfbf5;border-radius:22px;padding:28px}img{width:72px;height:72px;border-radius:16px;display:block;margin-bottom:14px}h1{font-size:24px}p{color:#5b6b70;margin-top:4px}input{width:100%;height:50px;margin-top:16px;padding:0 14px;border:1px solid #cfd5cf;border-radius:12px;font:700 18px/1 inherit;background:#fff}button{width:100%;height:50px;margin-top:12px;border:0;border-radius:12px;background:#b8430f;color:#fff;font-weight:700;font-size:17px;cursor:pointer}button:disabled{opacity:.5}#m{color:#b3261e;min-height:26px}form[hidden]{display:none}</style></head>
+<body><main><img src="icon-180.png" alt="FARUIT"><h1>贯通式货架</h1><p id="s" role="status">正在打开…</p><form id="f" hidden><input id="k" type="password" autocomplete="current-password" aria-label="打开密码" placeholder="打开密码"><button>打开</button><p id="m" role="alert"></p></form></main>
+<script>
+(()=>{const SRC=['https://shenfei666.github.io/faruit/drivein/','https://raw.githubusercontent.com/shenfei666/faruit/main/drivein/'],DESK=location.protocol==='file:',BASES=DESK?SRC:['./'],$=i=>document.getElementById(i),say=t=>$('s').textContent=t;
+const db=()=>new Promise((y,n)=>{const r=indexedDB.open('faruit-shell-drivein',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});
+const tx=async(m,f)=>{const d=await db();return new Promise((y,n)=>{const t=d.transaction('kv',m),q=f(t.objectStore('kv'));t.oncomplete=()=>y(q&&q.result);t.onerror=()=>n(t.error)})},get=k=>tx('readonly',s=>s.get(k)).catch(()=>null),put=(k,v)=>tx('readwrite',s=>s.put(v,k)).catch(()=>{});
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''),sha=async b=>hex(await crypto.subtle.digest('SHA-256',b));
+const wait=(p,ms)=>new Promise((y,n)=>{const t=setTimeout(()=>n(new Error('slow')),ms);p.then(v=>{clearTimeout(t);y(v)},e=>{clearTimeout(t);n(e)})});
+const mem={};/* used when the browser keeps no storage */
+/* newest version from the net; null when there is no connection or nothing newer */
+async function newer(cur){for(const b of BASES){try{const v=await(await wait(fetch(b+'version.json?t='+Date.now(),{cache:'no-store'}),6000)).json();if(!v||!v.sha||!v.n)throw 0;if(cur&&v.n<=cur.n)return null;say('发现新版本，正在更新…');const r=await fetch(b+'app.bin?v='+v.sha,{cache:'no-store'});if(!r.ok)throw 0;const d=await r.arrayBuffer();if(await sha(d)!==v.sha)throw 0;return{n:v.n,t:v.t,sha:v.sha,d}}catch(e){}}return undefined}
+/* file = FRD1, 16 bytes salt, 12 bytes iv, AES-GCM data; it cannot be changed or read without the password */
+const kdf=async(p,d)=>crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',iterations:400000,salt:d.slice(4,20)},await crypto.subtle.importKey('raw',new TextEncoder().encode(p.toUpperCase().replace(/[^0-9A-Z]/g,'')),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['decrypt']);
+const open_=async(k,d)=>new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(20,32)},k,d.slice(32)));
+function run(html,v,st){const note=`<style>#frv{position:fixed;right:10px;bottom:6px;z-index:5;font:12px/1.4 "Microsoft YaHei",sans-serif;color:#7b888b;pointer-events:none}@media print{#frv{display:none}}</style><div id="frv">版本 ${v.t}${st}</div>`;const i=html.lastIndexOf('</body>');html=html.slice(0,i)+note+html.slice(i);document.open();document.write(html);document.close()}
+async function main(){if(!window.crypto||!crypto.subtle){say('这个浏览器太旧，请换新一点的浏览器。');return}
+ let cur=await get('app');const B=window.FARUIT_BUNDLE;if(B&&(!cur||B.n>cur.n)){const s=atob(B.d),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);cur={n:B.n,t:B.t,sha:B.sha,d:u.buffer}}
+ let st='';const job=newer(cur);let got;try{got=cur?await wait(job,5000):await job}catch(e){got=undefined;job.then(x=>x&&put('next',x))}
+ const nx=await get('next');if(!got&&nx&&(!cur||nx.n>cur.n))got=nx;if(got===undefined)st='（没有连上网，用的是上次的版本）';
+ const cand=[got,cur].filter(Boolean);if(!cand.length){say('第一次打开需要联网，请连上网再打开。');return}
+ let key=await get('key');const go=async k=>{for(const c of cand){try{const h=await open_(k,c.d);await put('app',c);await put('next',null);await put('key',k);run(h,c,c===got||got===null?'':st);return true}catch(e){}}return false};
+ if(key&&await go(key))return;say(key?'密码换过了，请输入新的密码。':'第一次在这台设备上用，请输入打开密码。以后就不用再输了。');$('f').hidden=false;$('k').focus();
+ $('f').addEventListener('submit',async e=>{e.preventDefault();const b=$('f').querySelector('button');b.disabled=true;$('m').textContent='';let ok=false;try{for(const c of cand){const k=await kdf($('k').value,c.d);if(await go(k)){ok=true;break}}}catch(x){}if(!ok){b.disabled=false;$('m').textContent='密码不对，请再输入一次。';$('k').select()}})}
+if(!DESK&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});main()})();
+</script></body></html>
